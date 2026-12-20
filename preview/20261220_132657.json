@@ -1,0 +1,66 @@
+{
+  "id": "20261220_132657",
+  "style": "ghost_radio",
+  "topic": "ရှေးခေတ်သိုင်းပညာရှင်၏ ကံကြမ္မာ",
+  "custom_script": false,
+  "title": "ရှေးခေတ်သိုင်းပညာရှင်၏ ကံကြမ္မာ - EP 1",
+  "hook": "ရှေးခေတ်သိုင်းပညာရှင်၏ ကံကြမ္မာ ရဲ့ လျှို့ဝှက်ဇာတ်လမ်း အပိုင်း ၁",
+  "scenes": [
+    {
+      "text": "ရှေးခေတ်သိုင်းပညာရှင်၏ ကံကြမ္မာ။ ဒီအကြောင်းအရာရဲ့ နောက်ကွယ်မှာ လျှို့ဝှက်ချက်တွေ အများကြီးပါ။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, wide establishing shot, dramatic sky"
+    },
+    {
+      "text": "ရှေးဟောင်းမှတ်တမ်းတွေအရ ဒီအကြောင်းကို သိသူတွေ အလွန်နည်းပါတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, close-up character portrait, intense eyes"
+    },
+    {
+      "text": "တစ်ညမှာတော့ ထူးဆန်းတဲ့အဖြစ်အပျက်တစ်ခု စတင်ဖြစ်ပေါ်လာတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, dynamic action pose, flying sparks"
+    },
+    {
+      "text": "အဓိကဇာတ်ကောင်က ဒီလျှို့ဝှက်ချက်ကို မသိလိုက်ဘဲ စွန့်စားခန်းထဲ ရောက်သွားတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, mysterious silhouette in heavy fog"
+    },
+    {
+      "text": "ရန်သူတွေက နောက်ကနေ ခြေရာခံနေပြီး ထောင်ချောက်တွေ ခင်းထားတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, weapon clash close-up, motion blur"
+    },
+    {
+      "text": "သူ့ရဲ့ရွေးချယ်မှုတစ်ခုတည်းက အနာဂတ်တစ်ခုလုံးကို ပြောင်းလဲပစ်နိုင်တယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, emotional dramatic moment, rain"
+    },
+    {
+      "text": "အခက်အခဲတွေကြားထဲက ရှာဖွေတွေ့ရှိလိုက်တဲ့ အမှန်တရားက လူတွေကို အံ့အားသင့်စေတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, epic landscape with lone figure"
+    },
+    {
+      "text": "ဒါပေမယ့် အဲဒီအမှန်တရားနောက်မှာ ပိုကြီးမားတဲ့ လျှို့ဝှက်ချက် ကျန်နေသေးတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, dark shadow approaching, suspense"
+    },
+    {
+      "text": "အဆုံးမှာတော့ သူက ရဲစွမ်းသတ္တိနဲ့ ရင်ဆိုင်ဖို့ ဆုံးဖြတ်လိုက်တယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, ancient hall interior, candle light"
+    },
+    {
+      "text": "ဒီဇာတ်လမ်းရဲ့ နောက်ဆက်တွဲအပိုင်းမှာ ပိုပြီးစိတ်လှုပ်ရှားစရာ တွေ့ရပါလိမ့်မယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, final heroic stance, glowing aura"
+    },
+    {
+      "text": "ဒီအထိ ကြည့်ရှုပေးတဲ့အတွက် ကျေးဇူးတင်ပါတယ်။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, slow motion impact, debris"
+    },
+    {
+      "text": "နောက်ထပ်အပိုင်းတွေ မလွတ်တမ်း ကြည့်ချင်ရင် Follow လုပ်ထားပေးပါ။",
+      "image_prompt": "dark horror night forest, eerie fog, abandoned radio station, cinematic horror atmosphere, dark blue tones, 9:16 vertical, realistic, dramatic cliffhanger ending scene"
+    }
+  ],
+  "video": "preview/video_ghost_radio_20261220_132657.mp4",
+  "status": "pending_approval",
+  "platforms": [
+    "youtube",
+    "tiktok",
+    "facebook"
+  ],
+  "created_at": "20261220_132657"
+}
