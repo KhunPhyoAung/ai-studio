@@ -1,31 +1,44 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="my">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Content Studio</title>
+<title>AI Micro-Drama Studio</title>
 <style>
   body { font-family: sans-serif; background:#0f172a; color:#f8fafc; padding:16px; }
-  input, button { width:100%; padding:12px; margin:6px 0; border-radius:8px; border:none; font-size:15px; }
-  input { background:#1e293b; color:white; }
+  input, select, textarea, button { width:100%; padding:12px; margin:6px 0; border-radius:8px; border:none; font-size:15px; box-sizing:border-box; }
+  input, select, textarea { background:#1e293b; color:white; }
+  textarea { min-height:130px; resize:vertical; }
   button { background:#2563eb; color:white; font-weight:bold; }
   .card { background:#1e293b; padding:12px; border-radius:12px; margin-top:12px; }
   .ok { color:#4ade80; } .err { color:#f87171; }
+  .hint { font-size:13px; color:#94a3b8; margin-top:4px; }
 </style>
 </head>
 <body>
-<h2>🎬 AI Content Pipeline</h2>
+<h2>🎬 AI Micro-Drama Studio</h2>
 
-<input id="owner" placeholder="GitHub Username">
-<input id="repo" placeholder="Repo name (e.g. my-ai-studio)">
-<input id="pat" placeholder="GitHub Fine-grained PAT" type="password">
-<button onclick="saveCfg()">Save Config</button>
+<input id="owner" placeholder="GitHub Username" value="KhunPhyoAung">
+<input id="repo" placeholder="Repo name" value="ai-studio">
+<input id="pat" placeholder="GitHub PAT" type="password">
+<button onclick="saveCfg()">သိမ်းဆည်းမည်</button>
 
 <hr>
-<input id="topic" placeholder="Topic (e.g. spicy street food)" value="spicy street food">
-<input id="duration" type="number" value="20">
-<button onclick="trigger('generate')">🚀 Generate Video (Cloud)</button>
-<button onclick="trigger('publish')" style="background:#16a34a">✅ Publish Approved Queue</button>
+<input id="topic" placeholder="ခေါင်းစဉ်" value="ရှေးခေတ်သိုင်းပညာရှင်၏ ကံကြမ္မာ">
+
+<select id="style">
+  <option value="wuxia">🗡️ Wuxia / သိုင်းကား</option>
+  <option value="anime">⚡ Anime Action / AMV</option>
+  <option value="ghost_radio">👻 Ghost Radio / ထိတ်လန့်ဇာတ်လမ်း</option>
+</select>
+
+<input id="duration" type="number" value="120" placeholder="ကြာချိန် (စက္ကန့်)">
+
+<textarea id="script" placeholder="ကိုယ်ပိုင်ဇာတ်ညွှန်း (Optional) — စာကြောင်းတစ်ကြောင်းချင်း ရိုက်ပါ။ ဗလာထားရင် AI က ၂ မိနစ်စာ ဇာတ်လမ်းကိုယ်တိုင်ရေးပါမယ်။"></textarea>
+<div class="hint">၂ မိနစ်ခန့်ရဖို့ စာလုံးရေ ၅၀၀–၇၀၀ လောက် ရေးပေးပါ။</div>
+
+<button onclick="trigger('generate')">🚀 ဗီဒီယိုထုတ်မည် (Cloud)</button>
+<button onclick="trigger('publish')" style="background:#16a34a">✅ Publish Queue</button>
 
 <div id="msg" class="card">Ready</div>
 
@@ -34,21 +47,23 @@ function saveCfg(){
   localStorage.setItem('gh_owner', owner.value);
   localStorage.setItem('gh_repo', repo.value);
   localStorage.setItem('gh_pat', pat.value);
-  msg.innerHTML = '<span class="ok">Config saved locally.</span>';
+  msg.innerHTML = '<span class="ok">Saved.</span>';
 }
 window.onload = () => {
-  owner.value = localStorage.getItem('gh_owner') || '';
-  repo.value = localStorage.getItem('gh_repo') || '';
+  owner.value = localStorage.getItem('gh_owner') || 'KhunPhyoAung';
+  repo.value = localStorage.getItem('gh_repo') || 'ai-studio';
   pat.value = localStorage.getItem('gh_pat') || '';
 };
 
 async function trigger(action){
-  const o = owner.value || localStorage.getItem('gh_owner');
-  const r = repo.value || localStorage.getItem('gh_repo');
-  const p = pat.value || localStorage.getItem('gh_pat');
-  if(!o || !r || !p){ msg.innerHTML = '<span class="err">Fill config first.</span>'; return; }
-
-  msg.innerHTML = '⏳ Sending to GitHub Cloud...';
+  const o = owner.value.trim();
+  const r = repo.value.trim();
+  const p = pat.value.trim();
+  if(!o || !r || !p){
+    msg.innerHTML = '<span class="err">Token / Username / Repo ထည့်ပါ။</span>';
+    return;
+  }
+  msg.innerHTML = '⏳ Cloud သို့ ပို့နေသည်...';
   const url = `https://api.github.com/repos/${o}/${r}/actions/workflows/generate.yml/dispatches`;
   const res = await fetch(url, {
     method: 'POST',
@@ -59,11 +74,17 @@ async function trigger(action){
     },
     body: JSON.stringify({
       ref: 'main',
-      inputs: { topic: topic.value, duration: duration.value, action: action }
+      inputs: {
+        topic: topic.value || 'ရှေးခေတ်သိုင်းပညာရှင်၏ ကံကြမ္မာ',
+        style: style.value,
+        duration: duration.value || '120',
+        script: script.value || '',
+        action: action
+      }
     })
   });
   if(res.status === 204){
-    msg.innerHTML = '<span class="ok">✅ Cloud က စလုပ်သွားပါပြီ! 1-2 မိနစ်နေရင် Repo ရဲ့ preview/ folder မှာ Video ထွက်လာပါလိမ့်မယ်။</span>';
+    msg.innerHTML = '<span class="ok">✅ Cloud စတင်လုပ်ဆောင်နေပါပြီ။ ဗီဒီယိုအရှည်ပေါ်မူတည်ပြီး ၃–၈ မိနစ်လောက် စောင့်ပါ။ ပြီးရင် Repo ရဲ့ preview/ folder ထဲမှာ ဗီဒီယိုထွက်လာပါမယ်။</span>';
   } else {
     const t = await res.text();
     msg.innerHTML = `<span class="err">Error ${res.status}: ${t}</span>`;
