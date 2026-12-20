@@ -92,14 +92,12 @@ def split_custom_script(raw: str):
     if not raw:
         return []
 
-    # Respect explicit line breaks first, also split by Myanmar sentence mark
     raw_lines = [l.strip() for l in raw.splitlines() if l.strip()]
     chunks = []
     for line in raw_lines:
         parts = [p.strip() for p in re.split(r"(?<=။)", line) if p.strip()]
         chunks.extend(parts if parts else [line])
 
-    # Merge very short chunks and split overly long chunks
     scenes = []
     cur = ""
     max_len = 75
@@ -121,7 +119,6 @@ def split_custom_script(raw: str):
     if cur:
         scenes.append(cur)
 
-    # Cap to keep cloud render stable (max 18 scenes)
     if len(scenes) > 18:
         step = len(scenes) / 18
         scenes = [scenes[int(i * step)] for i in range(18)]
@@ -145,6 +142,16 @@ def offline_story(topic: str):
     ]
     return [{"text": clean_mm(x), "image_prompt": ""} for x in lines]
 
+def parse_json_safe(raw: str):
+    raw = raw.strip()
+    if raw.startswith("```"):
+        parts = raw.split("```")
+        if len(parts) >= 2:
+            raw = parts[1].strip()
+            if raw.startswith("json"):
+                raw = raw[4:].strip()
+    return json.loads(raw)
+
 def build_story(topic: str, style: str):
     base_prompt = STYLE_MAP.get(style, STYLE_MAP["wuxia"])["base_prompt"]
     title = clean_mm(f"{topic} - EP 1")[:90]
@@ -155,12 +162,10 @@ def build_story(topic: str, style: str):
     if not scenes:
         scenes = offline_story(topic)
 
-    # Optional Gemini upgrade (story + visual prompts)
     if GEMINI_KEY:
         try:
-            import google.generativeai as genai
-            genai.configure(api_key=GEMINI_KEY)
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            from google import genai
+            client = genai.Client(api_key=GEMINI_KEY)
 
             if using_custom:
                 prompt = f"""
@@ -183,13 +188,12 @@ Return STRICT JSON only:
 }}
 """
 
-            resp = model.generate_content(prompt)
-            raw = resp.text.strip()
-            if raw.startswith("```"):
-                raw = raw.split("```")[1]
-                if raw.startswith("json"):
-                    raw = raw[4:]
-            data = json.loads(raw.strip())
+            interaction = client.interactions.create(
+                model="gemini-4-hydrogen",
+                input=prompt,
+            )
+            raw = interaction.output_text
+            data = parse_json_safe(raw)
 
             if using_custom and isinstance(data, list) and data:
                 merged = []
@@ -206,7 +210,6 @@ Return STRICT JSON only:
         except Exception as e:
             print("Gemini fallback:", e)
 
-    # Fill missing image prompts
     for i, sc in enumerate(scenes):
         if not sc.get("image_prompt"):
             variation = VISUAL_VARIATIONS[i % len(VISUAL_VARIATIONS)]
@@ -258,10 +261,9 @@ def make_fallback_bg(out_png: str, style: str, idx: int):
         t = y / 1280
         col = tuple(int(c1[k] + (c2[k] - c1[k]) * t) for k in range(3))
         draw.line([(0, y), (720, y)], fill=col)
-    # decorative diagonal lines
     for k in range(5):
         offset = (idx * 37 + k * 140) % 800
-        draw.line([(offset, 0), (offset - 300, 1280)], fill=(255, 255, 255, 20), width=2)
+        draw.line([(offset, 0), (offset - 300, 1280)], fill=(255, 255, 255), width=1)
     img.save(out_png)
 
 def add_subtitle_overlay(src_img: str, text: str, out_png: str):
