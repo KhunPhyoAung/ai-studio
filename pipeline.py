@@ -1,107 +1,236 @@
-import os, json, asyncio, subprocess, textwrap
+import os
+import json
+import asyncio
+import subprocess
+import textwrap
 from datetime import datetime
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import edge_tts
 import requests
 
+# =========================
+# 1. CONFIG & ENV
+# =========================
 TOPIC = os.getenv("TOPIC", "မြန်မာ့ရိုးရာအစားအစာ")
 DURATION = int(os.getenv("DURATION", "20"))
 ACTION = os.getenv("ACTION", "generate")
-GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
-PEXELS_KEY = os.getenv("PEXELS_API_KEY", "")
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+PEXELS_KEY = os.getenv("PEXELS_API_KEY", "").strip()
 
 Path("preview").mkdir(exist_ok=True)
 Path("queue").mkdir(exist_ok=True)
 
-def wrap_mm(text, max_chars=20):
+# =========================
+# 2. MYANMAR TEXT HELPERS
+# =========================
+def clean_mm_text(text: str) -> str:
+    """Replace unsupported symbols like '!' with Myanmar punctuation to avoid missing glyph boxes."""
+    replacements = {
+        "!": "။",
+        "?": "။",
+        "…": "။",
+    }
+    for k, v in replacements.items():
+        text = text.replace(k, v)
+    return text.strip()
+
+def wrap_mm(text: str, max_chars: int = 18) -> str:
+    """Wrap Burmese text safely without cutting inside syllables/words."""
+    text = clean_mm_text(text)
+    # Split by spaces/phrases first; if a phrase is too long, fall back to textwrap without breaking words
+    phrases = text.split()
     lines = []
-    for i in range(0, len(text), max_chars):
-        lines.append(text[i:i+max_chars])
+    current = ""
+
+    for phrase in phrases:
+        candidate = f"{current} {phrase}".strip() if current else phrase
+        if len(candidate) <= max_chars:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            # If single phrase is longer than max_chars, keep it intact or split at safe punctuation
+            if len(phrase) <= max_chars:
+                current = phrase
+            else:
+                subparts = textwrap.wrap(phrase, width=max_chars, break_long_words=False, break_on_hyphens=False)
+                lines.extend(subparts[:-1])
+                current = subparts[-1] if subparts else ""
+    if current:
+        lines.append(current)
+
     return "\n".join(lines)
 
-def gen_script(topic):
-    title = f"{topic} အကြောင်း သိကောင်းစရာ"[:90]
-    hook = f"{topic} နဲ့ပတ်သက်ပြီး သင်မသိသေးတဲ့ အချက် ၃ ချက် ရှိပါတယ်!"[:130]
-    script = f"{hook} {topic} ဟာ ထင်ထားတာထက် ပိုပြီး စိတ်ဝင်စားဖို့ကောင်းပါတယ်။ အဆုံးထိကြည့်ပေးပါဦးနော်။"
+# =========================
+# 3. SCRIPT GENERATION
+# =========================
+def gen_script(topic: str):
+    topic = topic.strip() or "မြန်မာ့ရိုးရာအစားအစာ"
+    title = clean_mm_text(f"{topic} အကြောင်း သိကောင်းစရာ")[:100]
+    hook = clean_mm_text(f"{topic} နဲ့ပတ်သက်ပြီး သင်မသိသေးတဲ့ အချက် ၃ ချက် ရှိပါတယ်။")[:140]
+    script = clean_mm_text(
+        f"{hook} {topic} ဟာ ထင်ထားတာထက် ပိုပြီး စိတ်ဝင်စားဖို့ကောင်းပါတယ်။ အဆုံးထိကြည့်ပေးပါဦးနော်။"
+    )
 
     if GEMINI_KEY:
         try:
             import google.generativeai as genai
             genai.configure(api_key=GEMINI_KEY)
             model = genai.GenerativeModel("gemini-1.5-flash")
-            prompt = f"""Write a short 20-second vertical video script about '{topic}' in Burmese language (မြန်မာဘာသာဖြင့်).
-Return strict JSON only: {{"title":"မြန်မာလို 60 လုံးအောက်","hook":"မြန်မာလို 100 လုံးအောက်","script":"မြန်မာလို ၃ ကြောင်းသာ"}}"""
+            prompt = f"""Write a short vertical video script about '{topic}' in Burmese.
+Return strict JSON only:
+{{"title":"မြန်မာလို 90 လုံးအောက်","hook":"မြန်မာလို 130 လုံးအောက်","script":"မြန်မာလို ၃ ကြောင်းသာ"}}"""
             r = model.generate_content(prompt)
-            txt = r.text.strip().removeprefix("```json").removesuffix("```").strip()
-            data = json.loads(txt)
-            title = data.get("title", title)[:100]
-            hook = data.get("hook", hook)[:140]
-            script = data.get("script", script)
+            raw = r.text.strip()
+            if raw.startswith("```"):
+                raw = raw.split("```")[1]
+                if raw.startswith("json"):
+                    raw = raw[4:]
+            data = json.loads(raw.strip())
+            title = clean_mm_text(data.get("title", title))[:100]
+            hook = clean_mm_text(data.get("hook", hook))[:140]
+            script = clean_mm_text(data.get("script", script))
         except Exception as e:
             print("Gemini fallback:", e)
+
     return title, hook, script
 
-def compliance_check(text):
-    bad = ["ခိုးယူ", "မူပိုင်ခွင့်ချိုးဖောက်", "လိမ်လည်", "အကြမ်းဖက်", "လိင်ဖော်ပြ"]
-    found = [w for w in bad if w in text]
+# =========================
+# 4. COMPLIANCE CHECK
+# =========================
+def compliance_check(text: str):
+    bad_words = [
+        "ခိုးယူ", "မူပိုင်ခွင့်ချိုးဖောက်", "လိမ်လည်", "အကြမ်းဖက်", "လိင်ဖော်ပြ",
+        "stolen", "copyrighted", "scam", "violence", "explicit"
+    ]
+    found = [w for w in bad_words if w.lower() in text.lower()]
     return {"passed": len(found) == 0, "issues": found}
 
-async def make_voice(text, out_mp3):
-    communicate = edge_tts.Communicate(text, "my-MM-NilarNeural")
+# =========================
+# 5. TTS (MYANMAR VOICE)
+# =========================
+async def make_voice(text: str, out_mp3: str):
+    communicate = edge_tts.Communicate(text, voice="my-MM-NilarNeural")
     await communicate.save(out_mp3)
 
-def find_mm_font(bold=False):
+# =========================
+# 6. BACKGROUND IMAGE
+# =========================
+def find_font(bold: bool = False):
     candidates = [
         "/usr/share/fonts/truetype/noto/NotoSansMyanmar-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSansMyanmar-Regular.ttf",
         "/usr/share/fonts/opentype/noto/NotoSansMyanmar-Bold.ttf" if bold else "/usr/share/fonts/opentype/noto/NotoSansMyanmar-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ]
-    for c in candidates:
-        if os.path.exists(c):
-            return c
+    for path in candidates:
+        if os.path.exists(path):
+            return path
     return None
 
-def make_bg(title, hook, out_png):
-    img = Image.new("RGB", (1080, 1920), (15, 23, 42))
+def make_background(title: str, hook: str, out_png: str):
+    W, H = 1080, 1920
+    img = Image.new("RGB", (W, H), (15, 23, 42))
     draw = ImageDraw.Draw(img)
-    big_path = find_mm_font(True)
-    sm_path = find_mm_font(False)
-    font_big = ImageFont.truetype(big_path, 68) if big_path else ImageFont.load_default()
-    font_sm = ImageFont.truetype(sm_path, 46) if sm_path else ImageFont.load_default()
 
-    draw.text((60, 160), wrap_mm(title, 18), fill="white", font=font_big)
-    draw.text((60, 620), wrap_mm(hook, 22), fill=(250, 204, 21), font=font_sm)
+    # Subtle vertical gradient effect
+    for y in range(H):
+        ratio = y / H
+        r = int(15 + (30 - 15) * ratio)
+        g = int(23 + (41 - 23) * ratio)
+        b = int(42 + (59 - 42) * ratio)
+        draw.line([(0, y), (W, y)], fill=(r, g, b))
+
+    bold_path = find_font(True)
+    reg_path = find_font(False)
+
+    font_title = ImageFont.truetype(bold_path, 72) if bold_path else ImageFont.load_default()
+    font_hook = ImageFont.truetype(reg_path, 48) if reg_path else ImageFont.load_default()
+
+    wrapped_title = wrap_mm(title, max_chars=16)
+    wrapped_hook = wrap_mm(hook, max_chars=22)
+
+    # Top title
+    draw.text((70, 260), wrapped_title, fill=(255, 255, 255), font=font_title, spacing=18)
+
+    # Divider line
+    draw.rectangle([(70, 620), (260, 628)], fill=(250, 204, 21))
+
+    # Hook text
+    draw.text((70, 690), wrapped_hook, fill=(250, 204, 21), font=font_hook, spacing=16)
+
+    # Footer watermark / label
+    font_small = ImageFont.truetype(reg_path, 34) if reg_path else ImageFont.load_default()
+    draw.text((70, 1760), "AI Content Studio", fill=(148, 163, 184), font=font_small)
+
     img.save(out_png)
 
-def render_video(bg_png, voice_mp3, out_mp4):
+# =========================
+# 7. VIDEO RENDER (FFMPEG)
+# =========================
+def render_video(bg_png: str, voice_mp3: str, out_mp4: str):
     cmd = [
-        "ffmpeg", "-y", "-loop", "1", "-i", bg_png, "-i", voice_mp3,
-        "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage",
-        "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
-        "-shortest", "-vf", "scale=1080:1920", out_mp4
+        "ffmpeg", "-y",
+        "-loop", "1", "-i", bg_png,
+        "-i", voice_mp3,
+        "-c:v", "libx264",
+        "-preset", "ultrafast",
+        "-tune", "stillimage",
+        "-c:a", "aac",
+        "-b:a", "128k",
+        "-pix_fmt", "yuv420p",
+        "-shortest",
+        "-vf", "scale=1080:1920",
+        out_mp4
     ]
     subprocess.run(cmd, check=True)
 
+# =========================
+# 8. PUBLISH PLACEHOLDER
+# =========================
+def publish_queue():
+    queue_files = sorted(Path("queue").glob("*.json"))
+    if not queue_files:
+        print("No approved items in queue/")
+        return
+    for qf in queue_files:
+        data = json.loads(qf.read_text(encoding="utf-8"))
+        print(f"[PUBLISH] Processing {data.get('id')} -> {data.get('title')}")
+        # Later: add YouTube / TikTok / Facebook official API upload calls here
+        data["status"] = "published_placeholder"
+        qf.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+# =========================
+# 9. MAIN
+# =========================
 def main():
     if ACTION == "publish":
-        print("အတည်ပြုထားသော ဗီဒီယိုများကို တင်နေသည်...")
+        publish_queue()
         return
 
     title, hook, script = gen_script(TOPIC)
-    comp = compliance_check(title + " " + hook + " " + script)
+    print("Title:", title)
+    print("Hook:", hook)
+    print("Script:", script)
+
+    comp = compliance_check(f"{title} {hook} {script}")
     if not comp["passed"]:
-        print("Compliance မအောင်မြင်ပါ:", comp["issues"])
+        print("Compliance failed:", comp["issues"])
         return
 
-    voice = "preview/voice.mp3"
-    bg = "preview/bg.png"
     stamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    voice_path = "preview/voice.mp3"
+    bg_path = "preview/bg.png"
     out_mp4 = f"preview/video_{stamp}.mp4"
 
-    asyncio.run(make_voice(script, voice))
-    make_bg(title, hook, bg)
-    render_video(bg, voice, out_mp4)
+    print("Creating voiceover...")
+    asyncio.run(make_voice(script, voice_path))
+
+    print("Creating background...")
+    make_background(title, hook, bg_path)
+
+    print("Rendering video...")
+    render_video(bg_path, voice_path, out_mp4)
 
     meta = {
         "id": stamp,
@@ -110,14 +239,18 @@ def main():
         "hook": hook,
         "script": script,
         "video": out_mp4,
+        "duration_requested": DURATION,
         "compliance": comp,
         "status": "pending_approval",
         "platforms": ["youtube", "tiktok", "facebook"],
         "created_at": stamp
     }
-    with open(f"preview/{stamp}.json", "w", encoding="utf-8") as f:
+
+    meta_path = f"preview/{stamp}.json"
+    with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
-    print("ပြီးပါပြီ:", out_mp4)
+
+    print("Done:", out_mp4)
 
 if __name__ == "__main__":
     main()
