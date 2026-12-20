@@ -41,7 +41,7 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg fonts-noto-core
-          pip install edge-tts google-generativeai requests pillow
+          pip install edge-tts google-genai requests pillow
 
       - name: Run Pipeline
         env:
