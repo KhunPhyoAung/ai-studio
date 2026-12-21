@@ -1,5 +1,7 @@
+name: AI Content Pipeline
+
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
     inputs:
       topic:
         description: "Topic"
@@ -21,3 +23,42 @@ on:
         description: "generate or publish"
         required: true
         default: "generate"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          pip install edge-tts google-genai requests pillow
+
+      - name: Run Pipeline
+        env:
+          TOPIC: ${{ github.event.inputs.topic }}
+          STYLE: ${{ github.event.inputs.style }}
+          DURATION: ${{ github.event.inputs.duration }}
+          SCRIPT: ${{ github.event.inputs.script }}
+          ACTION: ${{ github.event.inputs.action }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: python pipeline.py
+
+      - name: Commit preview & queue
+        run: |
+          git config user.name "ai-bot"
+          git config user.email "ai-bot@users.noreply.github.com"
+          git add preview/ queue/ 2>/dev/null || true
+          git commit -m "Update output ${{ github.event.inputs.style }}" || true
+          git push || true
